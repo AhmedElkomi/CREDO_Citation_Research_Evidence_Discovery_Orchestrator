@@ -3,218 +3,202 @@
 
 **An Agentic AI Research & Evidence Verification Platform**
 
-CREDO is an AI-powered research platform designed to transform complex research questions into structured, evidence-based answers through a multi-agent workflow.
+CREDO is a Python-based multi-agent research system that turns a research question into a structured, evidence-backed report. It decomposes the question into focused sub-questions, retrieves and evaluates sources, generates a cited answer, and runs an independent critique of the report's claims and citations.
 
-Instead of relying on a single LLM response, CREDO decomposes research questions, retrieves relevant sources, evaluates evidence quality, generates cited answers, and independently audits factual claims.
-
-Its goal is to make AI-assisted research more transparent, traceable, and evidence-driven.
+Rather than treating an LLM response as inherently reliable, CREDO separates research, evidence selection, report generation, and verification into specialized stages.
 
 ---
 
 ## Key Features
 
-- **Multi-Agent Research Workflow:** Specialized agents collaborate throughout the research process.
-- **Research Planning:** Breaks complex research questions into smaller, targeted sub-questions.
-- **Automated Research:** Searches for relevant academic, official, and other credible sources.
-- **Source Deduplication:** Identifies duplicate sources using paper IDs, canonical URLs, and entity-based identifiers.
-- **Evidence-Based Filtering:** Evaluates sources based on quality, relevance, supporting evidence, and retrieval signals.
-- **Context-Aware Answer Generation:** Produces structured research reports supported by numbered citations.
-- **Independent Critic Agent:** Audits factual claims against retrieved source evidence.
-- **Citation Verification:** Identifies unsupported claims, partially supported claims, citation mismatches, and unverifiable statements.
-- **Evidence Traceability:** Maintains references to sources and supporting evidence throughout the research workflow.
-
----
+- **Multi-agent research pipeline** with dedicated Planner, Researcher, Filter, Writer, and Critic components.
+- **Research question decomposition** into focused sub-questions.
+- **Targeted web research** powered by Tavily.
+- **Source classification** across academic, official, vendor, technical, and general web sources.
+- **Research-entity deduplication** using identifiers and normalized URLs/titles, including DOI, arXiv, ACL Anthology, and OpenReview identifiers.
+- **Evidence-aware source ranking** using quality, relevance, support, and retrieval signals.
+- **Cited report generation** with numbered source references.
+- **Claim-level critique** to identify unsupported, partially supported, unverifiable, or incorrectly cited claims.
+- **Citation provenance validation** to check whether citations are actually associated with and support the relevant report claims.
 
 ## Architecture
 
-CREDO follows a multi-agent research pipeline in which each component performs a specialized task.
-
-```text
-             Research Question
-                    |
-                    v
-             Research Planner
-                    |
-                    v
-             Researcher Agent
-                    |
-                    v
-              Source Filtering
-                    |
-                    v
-               Writer Agent
-                    |
-                    v
-               Critic Agent
-                    |
-                    v
-          Evidence-Based Research
-                  Report
+```mermaid
+flowchart TD
+    A[Research Question] --> B[Planner Agent]
+    B --> C[Researcher Agent]
+    C --> D[Filter Agent]
+    D --> E[Writer Agent]
+    E --> F[Critic Agent]
+    F --> G{Review Assessment}
+    G -->|Approved| H[Evidence-backed Report]
+    G -->|Needs Revision| I[Revision Required]
+    G -->|Insufficient Evidence| J[Evidence Gap]
 ```
 
-### 1. Research Planner — `agents/planner.py`
+## Agent Workflow
 
-Transforms the user's research question into a structured research plan.
+### 1. Planner Agent — `agents/planner.py`
 
-Responsibilities:
-- Generates approximately 3–5 research sub-questions.
-- Identifies different research dimensions.
-- Produces structured JSON planning output.
+Converts the user's research question into a structured research plan.
+
+- Generates approximately 3–5 targeted sub-questions.
+- Breaks a broad topic into searchable research dimensions.
+- Returns structured planning output.
 
 ### 2. Researcher Agent — `agents/researcher.py`
 
-Conducts research using the generated sub-questions.
+Retrieves sources for the generated sub-questions using the search utilities.
 
-Responsibilities:
-- Searches for relevant sources.
-- Uses targeted search strategies.
-- Retrieves multiple sources for each research question.
-- Deduplicates retrieved sources.
-- Classifies sources according to their roles and types.
-- Collects supporting evidence.
+- Builds targeted queries based on the information need.
+- Collects candidate web and research sources.
+- Classifies sources by type and role.
+- Deduplicates sources that represent the same research entity.
+- Preserves useful evidence and alternate source URLs when merging duplicates.
 
-### 3. Source Filtering — `agents/filter.py`
+### 3. Filter Agent — `agents/filter.py`
 
-Evaluates and selects the most useful research sources.
+Selects the most useful sources for report generation.
 
-Responsibilities:
-- Evaluates source quality and relevance.
-- Analyzes supporting evidence.
-- Applies semantic evidence scoring.
-- Uses fallback mechanisms when evidence is insufficient.
-- Prioritizes stronger sources for answer generation.
+The current evidence-scoring approach considers:
 
-The current scoring approach considers:
-
-| Evaluation factor | Weight |
+| Evaluation signal | Weight |
 |---|---:|
-| Source Quality | 25% |
-| Relevance | 25% |
-| Evidence Support | 40% |
-| Retrieval Score | 10% |
+| Source quality | 0.25 |
+| Relevance | 0.25 |
+| Evidence support | 0.40 |
+| Retrieval quality | 0.10 |
 
-Additional bonuses are applied to strong sources.
+A strong-source bonus may also be applied. The filter is designed to prioritize evidence that directly supports the research task, rather than relying on source authority or topical similarity alone.
 
 ### 4. Writer Agent — `agents/writer.py`
 
-Generates the final research report using the selected sources.
+Synthesizes the selected evidence into a structured research report.
 
-Responsibilities:
-- Synthesizes information from retrieved evidence.
-- Produces structured research answers.
-- Includes numbered citations.
-- Grounds generated content in the selected research sources.
+- Produces a readable answer to the original question.
+- Uses the selected sources as the evidence base.
+- Adds numbered citations to the generated report.
 
 ### 5. Critic Agent — `agents/critic.py`
 
-Acts as an independent verification layer.
+Reviews the generated report as a separate verification stage.
 
-Rather than simply generating another answer, the Critic Agent evaluates the factual claims in the generated report against the available source evidence.
+- Evaluates factual claims against the available sources.
+- Checks claim-to-citation relationships.
+- Flags missing citations and citation mismatches.
+- Identifies claims that are only partially supported or cannot be verified.
+- Returns structured critique results.
 
-Responsibilities:
-- Audits factual claims across the report.
-- Checks whether citations support their associated claims.
-- Identifies unsupported or partially supported statements.
-- Detects citation mismatches.
-- Identifies claims that cannot be verified.
-- Produces structured JSON review results.
-
-Supported verdict categories:
+**Claim verdicts**
 
 | Verdict | Meaning |
 |---|---|
-| `supported` | Evidence supports the claim. |
-| `partially_supported` | Evidence supports only part of the claim. |
-| `unsupported` | Available evidence does not support the claim. |
-| `citation_mismatch` | The cited source does not match the claim. |
-| `unverifiable` | The claim cannot be verified using available evidence. |
+| `supported` | The available evidence supports the claim. |
+| `partially_supported` | The evidence supports only part of the claim. |
+| `unsupported` | The available evidence does not support the claim. |
+| `citation_mismatch` | The citation does not substantiate the associated claim. |
+| `unverifiable` | The claim cannot be verified from the available evidence. |
 
-Overall review outcomes:
+**Overall assessment outcomes**
 
 - `approved`
 - `needs_revision`
 - `insufficient_evidence`
 
+The Critic is an automated review layer, not a guarantee that every generated statement is true.
+
 ---
 
 ## Technology Stack
 
-| Category | Technologies |
-|---|---|
-| Programming Language | Python |
-| LLM Provider | Groq |
-| Language Model | OpenAI GPT-OSS 20B |
-| AI Architecture | Multi-Agent AI Workflow |
-| Research | Automated Search and Source Retrieval |
-| Evidence Evaluation | Semantic Scoring and Evidence Analysis |
-| Structured Outputs | JSON |
-| Environment Management | Python Virtual Environment |
-| Configuration | Python-dotenv |
+| Category | Technology | Role |
+|---|---|---|
+| Language | Python | Core implementation |
+| LLM inference | Groq SDK | Access to the configured language model |
+| Language model | OpenAI GPT-OSS 20B | Main configured model (`openai/gpt-oss-20b`) |
+| Web search | Tavily Python SDK | Search and source retrieval |
+| Data validation | Pydantic | Typed data models and validation |
+| Configuration | python-dotenv | Load environment variables |
+| HTTP / utilities | Requests, HTTPX | HTTP communication and supporting utilities |
+| Tokenization | tiktoken | Token counting / text-processing support |
+| Testing | pytest | Automated tests |
+| Version control | Git & GitHub | Source control and collaboration |
 
----
+**Note:** The current public repository uses a Python-based modular agent pipeline. LangChain and LangGraph are not listed as implemented dependencies in the current `requirements.txt`; graph-based orchestration is a roadmap direction.
 
-## Project Structure
+## Repository Structure
 
 ```text
 CREDO/
-│
 ├── agents/
 │   ├── planner.py
 │   ├── researcher.py
 │   ├── filter.py
 │   ├── writer.py
 │   └── critic.py
-│
 ├── tools/
 │   └── search.py
-│
 ├── research.py
 ├── run_credo.py
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
+├── test_filter.py
+├── test_llm.py
+├── test_planner.py
+├── test_researcher.py
+├── test_search.py
 └── README.md
 ```
 
----
+## Getting Started
 
-## Installation & Setup
+### Prerequisites
+
+- Python 3.10 or newer.
+- A [Groq API key](https://console.groq.com/).
+- A [Tavily API key](https://app.tavily.com/).
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/AhmedElkomi/credo-agentic-research.git
-
-cd credo-agentic-research
+git clone https://github.com/AhmedElkomi/CREDO_Citation_Research_Evidence_Discovery_Orchestrator.git
+cd CREDO_Citation_Research_Evidence_Discovery_Orchestrator
 ```
 
-### 2. Create a virtual environment
+### 2. Create and activate a virtual environment
 
-```bash
-python -m venv .venv
-```
-
-Activate it on Windows:
+**Windows (PowerShell)**
 
 ```powershell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
 ### 3. Install dependencies
 
 ```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root. Add the API keys required by the current search and LLM configuration:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
+TAVILY_API_KEY=your_tavily_api_key
 ```
 
-Never upload your `.env` file or expose your API credentials.
+Keep `.env` private. Never commit API keys or other credentials.
 
 ### 5. Run CREDO
 
@@ -222,69 +206,63 @@ Never upload your `.env` file or expose your API credentials.
 python run_credo.py
 ```
 
----
+Enter a research question when prompted. The pipeline runs planning, research, evidence filtering, report generation, and critic review, then prints the selected sources.
+
+## Testing
+
+Install the project dependencies, then run the available tests:
+
+```bash
+pytest
+```
+
+The repository currently includes tests for the planner, researcher, search utilities, filtering, and LLM integration. Additional local development tests may exist outside the public repository.
 
 ## Example Research Question
 
-```text
-What are the main limitations of current LLM factuality
-evaluation benchmarks, and how can retrieval-augmented
-generation and automated evaluation improve their reliability?
-```
+> What are the main limitations of current LLM factuality evaluation benchmarks, and how can retrieval-augmented generation and automated evaluation improve their reliability?
 
-CREDO processes the question through its research pipeline:
+CREDO processes the question by:
 
-1. Generates targeted research sub-questions.
-2. Retrieves relevant research sources.
-3. Evaluates and filters retrieved evidence.
-4. Generates a cited research report.
-5. Audits factual claims through the Critic Agent.
-6. Produces a structured verification review.
+1. Generating focused research sub-questions.
+2. Searching for relevant sources.
+3. Deduplicating and classifying retrieved sources.
+4. Scoring and selecting evidence.
+5. Generating a cited research report.
+6. Auditing claims and citations through the Critic Agent.
 
----
+## Roadmap
 
-## Project Objectives
+Potential next steps include:
 
-CREDO aims to address important challenges in AI-assisted research:
+- [ ] LangGraph-based orchestration and explicit workflow state management.
+- [ ] Stable claim identifiers and more granular claim-level validation.
+- [ ] Selective retries for failed claim checks.
+- [ ] Expanded evaluation datasets and repeatable quality metrics.
+- [ ] Improved retrieval and search-provider fallback strategies.
+- [ ] LLM observability, tracing, and monitoring.
+- [ ] A user-facing research interface and deployment.
 
-- Reducing unsupported AI-generated claims.
-- Improving research source reliability.
-- Increasing citation accuracy.
-- Making evidence traceable.
-- Separating answer generation from independent verification.
-- Building a more reliable foundation for agentic research systems.
+Roadmap items are planned directions and are not represented as completed features.
 
----
+## Limitations
 
-## Development Roadmap
+- Research quality depends on search coverage and the reliability of retrieved sources.
+- Automated claim critique can make mistakes; an `approved` assessment is not a formal guarantee of factual correctness.
+- Some sources may be inaccessible, incomplete, outdated, or difficult to verify.
+- LLM and search-provider availability, rate limits, and model behavior can affect results.
 
-Future development directions include:
-
-- [ ] LangGraph-based agent orchestration.
-- [ ] Claim-level verification and selective retries.
-- [ ] Automated research evaluation and benchmarking.
-- [ ] Retrieval-Augmented Generation (RAG).
-- [ ] Improved evidence retrieval and ranking.
-- [ ] Research workflow observability and tracing.
-- [ ] Interactive research interface using Streamlit.
-- [ ] Deployment and API integration.
-
----
+CREDO is intended to improve research traceability and evidence checking. It does not replace expert judgment or review of primary sources.
 
 ## Author
 
-**Ahmed Ashraf**
-
+**Ahmed Ashraf**  
 AI Engineer | Agentic AI | Generative AI | Machine Learning
 
-- GitHub: https://github.com/AhmedElkomi
-- LinkedIn: https://linkedin.com/in/ahmed-ashraf-aam
-- Portfolio: https://ahmedashraf-ai-engineer.netlify.app
-
----
+- **GitHub:** [AhmedElkomi](https://github.com/AhmedElkomi)
+- **LinkedIn:** [Ahmed Ashraf](https://linkedin.com/in/ahmed-ashraf-aam)
+- **Portfolio:** [ahmedashraf-ai-engineer.vercel.app](https://ahmedashraf-ai-engineer.vercel.app)
 
 ## License
 
-This project is currently under development.
-
-See the repository for licensing information.
+See the repository for current licensing information.
