@@ -9,12 +9,12 @@ def main() -> None:
     graph = build_credo_graph()
     result = graph.invoke({"query": query})
 
-    print("\\n========== CREDO v2 RESULT ==========" )
+    print("\\n========== CREDO v2 RESULT ==========")
     print("Workflow status:", result.get("workflow_status", "stopped_early"))
     if result.get("report"):
         print("\\n", result["report"])
     if result.get("critique"):
-        print("\\n========== CRITIC REVIEW ==========" )
+        print("\\n========== CRITIC REVIEW ==========")
         print(result["critique"])
     if result.get("evidence_status"):
         print("\\nEvidence assessment:", result["evidence_status"])
