@@ -1,0 +1,32 @@
+[
+  {
+    "id": "RQ-001",
+    "topic": "LLM evaluation",
+    "question": "What are the main limitations of current benchmarks for evaluating factuality in large language models, and what evaluation practices can reduce these limitations?"
+  },
+  {
+    "id": "RQ-002",
+    "topic": "Retrieval-augmented generation",
+    "question": "How does retrieval-augmented generation reduce factual errors in large language model applications, and what failure modes remain?"
+  },
+  {
+    "id": "RQ-003",
+    "topic": "AI agents",
+    "question": "What are the principal reliability challenges in tool-using LLM agents, and which engineering practices help mitigate them?"
+  },
+  {
+    "id": "RQ-004",
+    "topic": "Machine learning evaluation",
+    "question": "Why can data leakage produce misleading machine learning evaluation results, and what procedures help detect or prevent it?"
+  },
+  {
+    "id": "RQ-005",
+    "topic": "Computer vision",
+    "question": "What are the main challenges in evaluating computer vision models under distribution shift, and which evaluation methods provide a more realistic estimate of deployment performance?"
+  },
+  {
+    "id": "RQ-006",
+    "topic": "Responsible AI",
+    "question": "What are the technical and organizational limitations of current methods for measuring bias in machine learning systems?"
+  }
+]
